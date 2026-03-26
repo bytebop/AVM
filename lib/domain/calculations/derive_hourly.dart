@@ -1,8 +1,8 @@
 import '../../core/utils/enums.dart';
 import '../../core/utils/time_buckets.dart';
 import '../models/case_model.dart';
-import '../models/fluid_event.dart';
 import '../models/derived/hourly_row.dart';
+import '../models/fluid_event.dart';
 import 'maintenance.dart';
 
 List<HourlyRow> deriveHourlyRows({
@@ -12,42 +12,60 @@ List<HourlyRow> deriveHourlyRows({
   required double calcWeightKg,
 }) {
   final start = c.effectiveStartTime;
-  final buckets = buildHourlyBuckets(start, now);
+  final safeNow = now.isBefore(start) ? start : now;
+  final buckets = buildHourlyBuckets(start, safeNow);
 
   final maintenanceMlH = c.settings.maintenanceMode == MaintenanceMode.custom
       ? c.settings.customMaintenanceMlPerH
       : maintenance421MlPerHour(calcWeightKg);
-
   final surgicalMlH = c.settings.surgicalNeedMlKgH() * calcWeightKg;
-
   final bloodFactor = c.settings.bloodReplacementRatio().factor;
   final diurFactor = c.settings.diuresisRatio().factor;
 
-  int cumBloodLoss = c.baseline.bloodLossStartMl;
-  int cumOutput = c.baseline.urineStartMl + c.baseline.drainsStartTotal;
+  final baselineBloodLoss = c.baseline.bloodLossStartMl;
+  final baselineOutput = c.baseline.urineStartMl + c.baseline.drainsStartTotal;
 
   final rows = <HourlyRow>[];
 
-  for (final b in buckets) {
-    final inBucket = events.where((e) => !e.timestamp.isBefore(b.start) && e.timestamp.isBefore(b.end)).toList();
+  for (final bucket in buckets) {
+    final bucketEnd = bucket.end.isAfter(safeNow) ? safeNow : bucket.end;
+    final bucketHours = bucketEnd.isAfter(bucket.start)
+        ? bucketEnd.difference(bucket.start).inSeconds / 3600.0
+        : 0.0;
 
-    final intakeHr = inBucket.where((e) => e.type == EventType.intake).fold<int>(0, (a, e) => a + e.amountMl);
-    final outputHr = inBucket.where((e) => e.type == EventType.output).fold<int>(0, (a, e) => a + e.amountMl);
-    final bloodHr = inBucket.where((e) => e.type == EventType.bloodLoss).fold<int>(0, (a, e) => a + e.amountMl);
+    final inBucket = events.where(
+      (event) =>
+          !event.timestamp.isBefore(bucket.start) &&
+          event.timestamp.isBefore(bucket.end) &&
+          !event.timestamp.isAfter(safeNow),
+    );
 
-    cumOutput += outputHr;
-    cumBloodLoss += bloodHr;
+    final intakeHr = inBucket
+        .where((event) => event.type == EventType.intake)
+        .fold<int>(0, (sum, event) => sum + event.amountMl);
+    final outputHr = inBucket
+        .where((event) => event.type == EventType.output)
+        .fold<int>(0, (sum, event) => sum + event.amountMl);
+    final bloodHr = inBucket
+        .where((event) => event.type == EventType.bloodLoss)
+        .fold<int>(0, (sum, event) => sum + event.amountMl);
 
-    final targetMaintenance = maintenanceMlH.round();
-    final targetSurgical = surgicalMlH.round();
-    final targetBlood = (cumBloodLoss * bloodFactor).round();
-    final targetDiuresis = (cumOutput * diurFactor).round();
-    final targetTotal = targetMaintenance + targetSurgical + targetBlood + targetDiuresis;
+    final targetMaintenance = (maintenanceMlH * bucketHours).round();
+    final targetSurgical = (surgicalMlH * bucketHours).round();
+    final targetBlood =
+        ((bloodHr + (bucket.hourIndex == 0 ? baselineBloodLoss : 0)) *
+                bloodFactor)
+            .round();
+    final targetDiuresis =
+        ((outputHr + (bucket.hourIndex == 0 ? baselineOutput : 0)) * diurFactor)
+            .round();
+    final targetTotal =
+        targetMaintenance + targetSurgical + targetBlood + targetDiuresis;
 
     rows.add(
       HourlyRow(
-        hourIndex: b.hourIndex,
-        label: "${b.hourIndex}–${b.hourIndex + 1} h",
+        hourIndex: bucket.hourIndex,
+        label: '${bucket.hourIndex}-${bucket.hourIndex + 1} h',
         targetMaintenanceMl: targetMaintenance,
         targetSurgicalMl: targetSurgical,
         targetBloodReplacementMl: targetBlood,

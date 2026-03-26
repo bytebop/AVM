@@ -91,11 +91,11 @@ class _BloodScreenState extends ConsumerState<BloodScreen> {
                 title: t('quick_percent_ebv'),
                 child: Column(
                   children: [
-                    for (final p in [1.0, 0.9, 0.8, 0.7, 0.6])
+                    for (final p in [0.1, 0.2, 0.3, 0.4, 0.5])
                       Row(
                         children: [
-                          Expanded(child: Text("${(p * 100).round()}%")),
-                          Expanded(child: Text(Fmt.ml(ebv * (1 - p)))),
+                          Expanded(child: Text("${(p * 100).round()}% EBV")),
+                          Expanded(child: Text(Fmt.ml(ebv * p))),
                         ],
                       ),
                   ],

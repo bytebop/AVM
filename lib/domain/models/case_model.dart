@@ -18,10 +18,11 @@ class CaseModel {
     required this.manualStartOffsetSeconds,
     required this.patient,
     required this.settings,
-    required this.Casebaseline,
+    required this.baseline,
   });
 
-  DateTime get effectiveStartTime => startTime.add(Duration(seconds: manualStartOffsetSeconds));
+  DateTime get effectiveStartTime =>
+      startTime.add(Duration(seconds: manualStartOffsetSeconds));
 
   CaseModel copyWith({
     int? id,
@@ -30,16 +31,17 @@ class CaseModel {
     int? manualStartOffsetSeconds,
     PatientProfile? patient,
     CaseSettings? settings,
-    CaseBaseline? Casebaseline,
+    CaseBaseline? baseline,
   }) {
     return CaseModel(
       id: id ?? this.id,
       createdAt: createdAt ?? this.createdAt,
       startTime: startTime ?? this.startTime,
-      manualStartOffsetSeconds: manualStartOffsetSeconds ?? this.manualStartOffsetSeconds,
+      manualStartOffsetSeconds:
+          manualStartOffsetSeconds ?? this.manualStartOffsetSeconds,
       patient: patient ?? this.patient,
       settings: settings ?? this.settings,
-      Casebaseline: Casebaseline ?? this.Casebaseline,
+      baseline: baseline ?? this.baseline,
     );
   }
 }

@@ -15,7 +15,7 @@ class App extends ConsumerWidget {
     final locale = ref.watch(languageProvider);
 
     return MaterialApp(
-      title: 'Anesthesia Volume Manager',
+      title: 'Anaesthesia Volume Manager',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       locale: locale,

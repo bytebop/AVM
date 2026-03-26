@@ -8,7 +8,16 @@ class RatioXY {
 
   double get factor => y == 0 ? 0 : x / y;
   RatioValue toRatioValue() => RatioValue(x, y);
-  String label() => "${x.toStringAsFixed(1)}:${y.toStringAsFixed(1)}";
+
+  String _part(double value) {
+    final rounded = value.roundToDouble();
+    if ((value - rounded).abs() < 0.0001) {
+      return rounded.toInt().toString();
+    }
+    return value.toStringAsFixed(1);
+  }
+
+  String label() => "${_part(x)}:${_part(y)}";
 }
 
 class CaseSettings {
@@ -100,7 +109,7 @@ class CaseSettings {
 
   String maintenanceHeader(double maintenanceMlH) {
     return maintenanceMode == MaintenanceMode.fourTwoOne
-        ? "Maintenance (4-2-1: ${maintenanceMlH.toStringAsFixed(0)} mL/h)"
+        ? "Maintenance (4:2:1: ${maintenanceMlH.toStringAsFixed(0)} mL/h)"
         : "Maintenance (custom: ${maintenanceMlH.toStringAsFixed(0)} mL/h)";
   }
 

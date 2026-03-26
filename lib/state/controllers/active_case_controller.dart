@@ -9,6 +9,7 @@ import '../../core/utils/enums.dart';
 
 class ActiveCaseController extends StateNotifier<AsyncValue<int?>> {
   final CaseRepository repo;
+  Future<void> _writeQueue = Future.value();
 
   ActiveCaseController(this.repo) : super(const AsyncValue.loading()) {
     _init();
@@ -32,7 +33,7 @@ class ActiveCaseController extends StateNotifier<AsyncValue<int?>> {
       manualStartOffsetSeconds: 0,
       patient: PatientProfile(weightKg: weightKg, heightCm: heightCm, sex: sex),
       settings: const CaseSettings(),
-      baseline: const Baseline(),
+      baseline: const CaseBaseline(),
     );
     final stored = await repo.createCase(model);
     state = AsyncValue.data(stored.id);
@@ -40,6 +41,33 @@ class ActiveCaseController extends StateNotifier<AsyncValue<int?>> {
   }
 
   Future<void> updateCase(CaseModel model) async {
-    await repo.updateCase(model);
+    final nextWrite = _writeQueue.then((_) => repo.updateCase(model));
+    _writeQueue = nextWrite.catchError((_) {});
+    await nextWrite;
+    if (state.valueOrNull != model.id) {
+      state = AsyncValue.data(model.id);
+    }
+  }
+
+  Future<void> updateCaseWith(
+    CaseModel Function(CaseModel current) mutator,
+  ) async {
+    final nextWrite = _writeQueue.then((_) async {
+      final activeId = state.valueOrNull;
+      final current = activeId == null
+          ? await repo.getLatestCase()
+          : await repo.getCaseById(activeId);
+      if (current == null) return;
+      if (state.valueOrNull != current.id) {
+        state = AsyncValue.data(current.id);
+      }
+      await repo.updateCase(mutator(current));
+    });
+    _writeQueue = nextWrite.catchError((_) {});
+    await nextWrite;
+  }
+
+  void setActiveCaseId(int? caseId) {
+    state = AsyncValue.data(caseId);
   }
 }

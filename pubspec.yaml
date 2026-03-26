@@ -42,3 +42,7 @@ dev_dependencies:
 dependency_overrides:
   isar_flutter_libs:
      path: third_party/isar_flutter_libs
+
+flutter:
+  assets:
+    - assets/icons/

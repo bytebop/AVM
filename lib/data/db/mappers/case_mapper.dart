@@ -49,7 +49,7 @@ CaseModel toCaseModel(CaseEntity e) {
       enableRunningInfusions: e.settings.enableRunningInfusions,
       enableCharts: e.settings.enableCharts,
     ),
-    baseline: Baseline(
+    baseline: CaseBaseline(
       urineStartMl: e.baseline.urineStartMl,
       bloodLossStartMl: e.baseline.bloodLossStartMl,
       drainsStartMlById: unpackDrains(e.baseline.drainsStartPacked),

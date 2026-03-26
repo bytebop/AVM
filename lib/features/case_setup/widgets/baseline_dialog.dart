@@ -31,7 +31,7 @@ class _BaselineDialogState extends ConsumerState<BaselineDialog> {
     setState(() {
       drains.add(
         MapEntry(
-          TextEditingController(text: "Drain${drains.length + 1}"),
+          TextEditingController(text: "Drain ${drains.length + 1}"),
           TextEditingController(text: "0"),
         ),
       );
@@ -42,6 +42,17 @@ class _BaselineDialogState extends ConsumerState<BaselineDialog> {
   void initState() {
     super.initState();
     addDrain();
+  }
+
+  @override
+  void dispose() {
+    urineCtrl.dispose();
+    bloodCtrl.dispose();
+    for (final drain in drains) {
+      drain.key.dispose();
+      drain.value.dispose();
+    }
+    super.dispose();
   }
 
   @override
@@ -72,11 +83,9 @@ class _BaselineDialogState extends ConsumerState<BaselineDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: Text(t('drains_start'))),
-                IconButton(onPressed: addDrain, icon: const Icon(Icons.add)),
-              ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(t('drains_start'), style: Theme.of(context).textTheme.titleSmall),
             ),
             const SizedBox(height: 6),
             for (int i = 0; i < drains.length; i++)
@@ -85,7 +94,7 @@ class _BaselineDialogState extends ConsumerState<BaselineDialog> {
                   Expanded(
                     child: TextField(
                       controller: drains[i].key,
-                      decoration: const InputDecoration(labelText: "Drain ID"),
+                      decoration: InputDecoration(labelText: t('drain_name')),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -97,11 +106,24 @@ class _BaselineDialogState extends ConsumerState<BaselineDialog> {
                     ),
                   ),
                   IconButton(
-                    onPressed: () => setState(() => drains.removeAt(i)),
+                    onPressed: () => setState(() {
+                      drains[i].key.dispose();
+                      drains[i].value.dispose();
+                      drains.removeAt(i);
+                    }),
                     icon: const Icon(Icons.delete_outline),
                   ),
                 ],
               ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: addDrain,
+                icon: const Icon(Icons.add),
+                label: Text(t('add_drain')),
+              ),
+            ),
           ],
         ),
       ),

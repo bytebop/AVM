@@ -59,13 +59,19 @@ class BaselineEmbedded {
 
 @collection
 class CaseEntity {
+  CaseEntity() {
+    patient = PatientEmbedded();
+    settings = SettingsEmbedded();
+    baseline = BaselineEmbedded();
+  }
+
   Id id = Isar.autoIncrement;
 
   late DateTime createdAt;
   late DateTime startTime;
   int manualStartOffsetSeconds = 0;
 
-  final patient = PatientEmbedded();
-  final settings = SettingsEmbedded();
-  final baseline = BaselineEmbedded();
+  late PatientEmbedded patient;
+  late SettingsEmbedded settings;
+  late BaselineEmbedded baseline;
 }

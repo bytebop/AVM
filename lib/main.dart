@@ -1,19 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'app.dart';
-import 'data/db/isar_db.dart';
-import 'state/providers.dart';
+import 'app_bootstrap.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final isar = await IsarDb.open();
+  final overrides = await buildAppOverrides();
 
-  runApp(
-    ProviderScope(
-      overrides: [
-        isarProvider.overrideWithValue(isar),
-      ],
-      child: const App(),
-    ),
-  );
+  runApp(ProviderScope(overrides: overrides, child: const App()));
 }

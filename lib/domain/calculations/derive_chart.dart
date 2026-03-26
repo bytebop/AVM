@@ -1,6 +1,7 @@
 import '../../core/utils/enums.dart';
 import '../models/case_model.dart';
 import '../models/fluid_event.dart';
+import 'maintenance.dart';
 
 class SeriesPoint {
   final double tHours;
@@ -26,13 +27,27 @@ CumulativeSeries deriveCumulativeSeries({
   required CaseModel c,
   required List<FluidEvent> events,
   required DateTime now,
-  required int targetTotalMl,
+  required double calcWeightKg,
 }) {
   final start = c.effectiveStartTime;
-  double hoursOf(DateTime t) => t.difference(start).inSeconds / 3600.0;
+  final safeNow = now.isBefore(start) ? start : now;
+  double hoursOf(DateTime time) => time.difference(start).inSeconds / 3600.0;
 
-  final sorted = [...events]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+  final sortedEvents = [
+    for (final event in events)
+      if (!event.timestamp.isBefore(start) && !event.timestamp.isAfter(safeNow))
+        event,
+  ]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
 
+  final maintenanceMlH = c.settings.maintenanceMode == MaintenanceMode.custom
+      ? c.settings.customMaintenanceMlPerH
+      : maintenance421MlPerHour(calcWeightKg);
+  final surgicalMlH = c.settings.surgicalNeedMlKgH() * calcWeightKg;
+  final bloodFactor = c.settings.bloodReplacementRatio().factor;
+  final diurFactor = c.settings.diuresisRatio().factor;
+
+  double currentTarget = (c.baseline.bloodLossStartMl * bloodFactor) +
+      ((c.baseline.urineStartMl + c.baseline.drainsStartTotal) * diurFactor);
   int cumIn = 0;
   int cumOut = c.baseline.urineStartMl + c.baseline.drainsStartTotal;
   int cumBL = c.baseline.bloodLossStartMl;
@@ -40,29 +55,58 @@ CumulativeSeries deriveCumulativeSeries({
   final actual = <SeriesPoint>[const SeriesPoint(0, 0)];
   final out = <SeriesPoint>[SeriesPoint(0, cumOut.toDouble())];
   final bl = <SeriesPoint>[SeriesPoint(0, cumBL.toDouble())];
+  final target = <SeriesPoint>[SeriesPoint(0, currentTarget)];
 
-  for (final e in sorted) {
-    final t = hoursOf(e.timestamp).clamp(0.0, 99999.0);
-    if (e.type == EventType.intake) cumIn += e.amountMl;
-    if (e.type == EventType.output) cumOut += e.amountMl;
-    if (e.type == EventType.bloodLoss) cumBL += e.amountMl;
+  DateTime lastTime = start;
 
-    actual.add(SeriesPoint(t, cumIn.toDouble()));
-    out.add(SeriesPoint(t, cumOut.toDouble()));
-    bl.add(SeriesPoint(t, cumBL.toDouble()));
+  for (final event in sortedEvents) {
+    final tHours = hoursOf(event.timestamp);
+    final deltaHours = event.timestamp.difference(lastTime).inSeconds / 3600.0;
+    if (deltaHours > 0) {
+      currentTarget += (maintenanceMlH + surgicalMlH) * deltaHours;
+    }
+
+    switch (event.type) {
+      case EventType.intake:
+        cumIn += event.amountMl;
+        actual.add(SeriesPoint(tHours, cumIn.toDouble()));
+        break;
+      case EventType.output:
+        cumOut += event.amountMl;
+        out.add(SeriesPoint(tHours, cumOut.toDouble()));
+        currentTarget += event.amountMl * diurFactor;
+        break;
+      case EventType.bloodLoss:
+        cumBL += event.amountMl;
+        bl.add(SeriesPoint(tHours, cumBL.toDouble()));
+        currentTarget += event.amountMl * bloodFactor;
+        break;
+      case EventType.note:
+        break;
+    }
+
+    target.add(SeriesPoint(tHours, currentTarget));
+    lastTime = event.timestamp;
   }
 
-  final nowT = hoursOf(now).clamp(0.0, 99999.0);
-  if (actual.isEmpty || actual.last.tHours != nowT) {
+  final nowT = hoursOf(safeNow);
+  final finalDeltaHours = safeNow.difference(lastTime).inSeconds / 3600.0;
+  if (finalDeltaHours > 0) {
+    currentTarget += (maintenanceMlH + surgicalMlH) * finalDeltaHours;
+  }
+
+  if (actual.last.tHours != nowT) {
     actual.add(SeriesPoint(nowT, cumIn.toDouble()));
+  }
+  if (out.last.tHours != nowT) {
     out.add(SeriesPoint(nowT, cumOut.toDouble()));
+  }
+  if (bl.last.tHours != nowT) {
     bl.add(SeriesPoint(nowT, cumBL.toDouble()));
   }
-
-  final target = <SeriesPoint>[
-    const SeriesPoint(0, 0),
-    SeriesPoint(nowT, targetTotalMl.toDouble()),
-  ];
+  if (target.last.tHours != nowT || target.last.value != currentTarget) {
+    target.add(SeriesPoint(nowT, currentTarget));
+  }
 
   return CumulativeSeries(
     targetTotal: target,

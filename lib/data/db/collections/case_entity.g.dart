@@ -123,9 +123,27 @@ CaseEntity _caseEntityDeserialize(
   Map<Type, List<int>> allOffsets,
 ) {
   final object = CaseEntity();
+  object.baseline = reader.readObjectOrNull<BaselineEmbedded>(
+        offsets[0],
+        BaselineEmbeddedSchema.deserialize,
+        allOffsets,
+      ) ??
+      BaselineEmbedded();
   object.createdAt = reader.readDateTime(offsets[1]);
   object.id = id;
   object.manualStartOffsetSeconds = reader.readLong(offsets[2]);
+  object.patient = reader.readObjectOrNull<PatientEmbedded>(
+        offsets[3],
+        PatientEmbeddedSchema.deserialize,
+        allOffsets,
+      ) ??
+      PatientEmbedded();
+  object.settings = reader.readObjectOrNull<SettingsEmbedded>(
+        offsets[4],
+        SettingsEmbeddedSchema.deserialize,
+        allOffsets,
+      ) ??
+      SettingsEmbedded();
   object.startTime = reader.readDateTime(offsets[5]);
   return object;
 }

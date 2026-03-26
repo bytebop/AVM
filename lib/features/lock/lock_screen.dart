@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/i18n/l10n.dart';
+import '../../core/i18n/language_menu.dart';
 import '../../state/providers.dart';
 
 import '../../domain/models/fluid_event.dart';
@@ -26,7 +27,10 @@ class LockScreen extends ConsumerWidget {
     final eventsAsync = ref.watch(eventsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(t('lock_mode'))),
+      appBar: AppBar(
+        title: Text(t('lock_mode')),
+        actions: const [LanguageMenu()],
+      ),
       body: caseAsync.when(
         data: (caseModelOrNull) {
           if (caseModelOrNull == null) return Center(child: Text(t('no_active_case')));

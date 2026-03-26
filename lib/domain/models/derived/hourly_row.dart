@@ -4,11 +4,11 @@ class HourlyRow {
 
   final int targetMaintenanceMl;
   final int targetSurgicalMl;
-  final int targetBloodReplacementMl;    // cumulative
-  final int targetDiuresisReplacementMl; // cumulative
+  final int targetBloodReplacementMl;
+  final int targetDiuresisReplacementMl;
   final int targetTotalMl;
 
-  final int actualIntakeMl; // within that hour
+  final int actualIntakeMl;
 
   const HourlyRow({
     required this.hourIndex,
